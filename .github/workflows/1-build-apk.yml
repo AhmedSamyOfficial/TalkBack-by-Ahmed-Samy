@@ -1,0 +1,63 @@
+name: Build TalkBack APK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk 2>/dev/null || true
+          df -h /
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages (platform 36, build-tools, NDK r21e)
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;35.0.0" "ndk;21.4.7075529" "platform-tools"
+          sdkmanager --list_installed
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Build debug APK (phone flavor)
+        run: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          gradle --no-daemon --stacktrace assemblePhoneDebug
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g
+
+      - name: Locate APKs
+        if: always()
+        run: find . -name "*.apk" -not -path "*/intermediates/*" | tee /tmp/apks.txt
+
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: talkback-debug-apk
+          path: |
+            **/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
+          retention-days: 14
