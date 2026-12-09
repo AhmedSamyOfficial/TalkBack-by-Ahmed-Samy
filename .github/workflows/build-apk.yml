@@ -12,6 +12,9 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,16 +28,17 @@ jobs:
       - name: Free disk space
         run: |
           df -h /
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk 2>/dev/null || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc 2>/dev/null || true
           df -h /
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages (platform 36, build-tools, NDK r21e)
+      - name: Install SDK packages (platform 36, build-tools 35, NDK r21e)
         run: |
-          sdkmanager --install "platforms;android-36" "build-tools;35.0.0" "ndk;21.4.7075529" "platform-tools"
-          sdkmanager --list_installed
+          set -euo pipefail
+          SDKM=$(ls -d "$ANDROID_SDK_ROOT"/cmdline-tools/*/bin/sdkmanager | tail -1)
+          echo "using $SDKM"
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" --install "platforms;android-36" "build-tools;35.0.0" "ndk;21.4.7075529" "platform-tools"
+          "$SDKM" --list_installed
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -43,7 +47,7 @@ jobs:
 
       - name: Build debug APK (phone flavor)
         run: |
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          gradle --version
           gradle --no-daemon --stacktrace assemblePhoneDebug
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g
