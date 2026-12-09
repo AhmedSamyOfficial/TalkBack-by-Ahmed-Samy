@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Arabic overrides added on top of Google's values-ar/strings.xml.
+  Kept in a separate file so upstream merges of strings.xml stay conflict-free.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+  <!-- App label. The open-source build ships "TalkBack_TfP" (TalkBack for Partners),
+       which is what the user sees in Settings > Accessibility. -->
+  <string name="talkback_title">TalkBack معدّل</string>
+
+  <!-- Example sentence for the typo-correction tutorial. The shipped value is an
+       English sentence ("Wellcome too TalkBack.") shown inside an Arabic UI. -->
+  <string name="typo_correction_typo_example">اهلا وسهلا فى توك باك.</string>
+
+</resources>
