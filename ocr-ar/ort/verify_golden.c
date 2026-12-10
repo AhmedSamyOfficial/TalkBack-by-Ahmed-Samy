@@ -1,10 +1,10 @@
 // Runs the OCR line model on the golden input through the ONNX Runtime C API and writes the
 // output tensor to a raw float32 file. It is built against a minimal ONNX Runtime that only
-// contains the operators listed in ocr-ar/ort/ops.config, so a successful run is proof that the
+// contains the operators listed in the config emitted during ORT model conversion, so a successful run is proof that the
 // reduced runtime can load and execute this model, and the tensor it writes is what the compare
 // step checks against the reference.
 //
-// usage: verify_golden <model.onnx> <input.f32> <out.f32>
+// usage: verify_golden <model.ort> <input.f32> <out.f32>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,10 +46,14 @@ static void* read_file(const char* path, size_t* size) {
 
 int main(int argc, char** argv) {
     if (argc != 4) {
-        fprintf(stderr, "usage: %s model.onnx input.f32 out.f32\n", argv[0]);
+        fprintf(stderr, "usage: %s model.ort input.f32 out.f32\n", argv[0]);
         return 2;
     }
     g_ort = OrtGetApiBase()->GetApi(ORT_API_VERSION);
+    if (g_ort == NULL) {
+        fprintf(stderr, "ONNX Runtime API version %d not supported\n", ORT_API_VERSION);
+        return 2;
+    }
     printf("onnxruntime_api_version %d\n", ORT_API_VERSION);
 
     OrtEnv* env = NULL;
@@ -69,8 +73,8 @@ int main(int argc, char** argv) {
 
     char* in_name = NULL;
     char* out_name = NULL;
-    CHECK(g_ort->SessionGetInputNameAllocated(session, 0, alloc, &in_name));
-    CHECK(g_ort->SessionGetOutputNameAllocated(session, 0, alloc, &out_name));
+    CHECK(g_ort->SessionGetInputName(session, 0, alloc, &in_name));
+    CHECK(g_ort->SessionGetOutputName(session, 0, alloc, &out_name));
     printf("input_name %s\noutput_name %s\n", in_name, out_name);
 
     size_t bytes = 0;
@@ -109,7 +113,16 @@ int main(int argc, char** argv) {
     CHECK(g_ort->GetTensorShapeElementCount(info, &count));
     int64_t odims[8];
     size_t ndim = 0;
-    CHECK(g_ort->GetDimensions(info, odims, 8, &ndim));
+    CHECK(g_ort->GetDimensionsCount(info, &ndim));
+    if (ndim != 3) {
+        fprintf(stderr, "expected 3 output dimensions, got %zu\n", ndim);
+        return 2;
+    }
+    CHECK(g_ort->GetDimensions(info, odims, ndim));
+    if (odims[0] != 1 || odims[1] != 58 || odims[2] != 136) {
+        fprintf(stderr, "output tensor does not match the golden shape\n");
+        return 2;
+    }
     printf("output_dims");
     for (size_t i = 0; i < ndim; ++i) {
         printf(" %lld", (long long)odims[i]);
@@ -129,9 +142,12 @@ int main(int argc, char** argv) {
     }
     fclose(of);
 
+    CHECK(g_ort->AllocatorFree(alloc, in_name));
+    CHECK(g_ort->AllocatorFree(alloc, out_name));
     g_ort->ReleaseTensorTypeAndShapeInfo(info);
     g_ort->ReleaseValue(output);
     g_ort->ReleaseValue(input);
+    free(data);
     g_ort->ReleaseMemoryInfo(mem);
     g_ort->ReleaseSession(session);
     g_ort->ReleaseSessionOptions(opts);
