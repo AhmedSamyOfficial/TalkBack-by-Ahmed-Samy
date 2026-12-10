@@ -29,8 +29,10 @@ package com.ahmed.ocr;
  * scale=0.0039215686       # 1/255; there is no mean and no standard deviation
  * padValue=1.0             # white padding on the right
  * blankIndex=0
- * outputOrder=logical      # logical = the model emits reading order (current and everything after);
- *                          # visual = a legacy checkpoint whose output must be reversed
+ * outputOrder=visual       # visual = the model emits the line as drawn (raster order) and the line
+ *                          # must be reordered to logical order by RtlLayout; this is what the
+ *                          # shipped checkpoint needs, because CTC aligns left to right
+ *                          # logical = a model that already emits reading order
  * </pre>
  *
  * <p>The charset is data, not a constant: it is read from {@code ocr/charset.txt}, one class per
@@ -205,7 +207,7 @@ public final class OcrContract {
     private float scale = 1f / 255f;
     private float padValue = 1.0f;
     private int blankIndex = OcrCharset.BLANK_INDEX;
-    private String outputOrder = LOGICAL;
+    private String outputOrder = VISUAL;
 
     public Builder modelAsset(String value) {
       this.modelAsset = value;
