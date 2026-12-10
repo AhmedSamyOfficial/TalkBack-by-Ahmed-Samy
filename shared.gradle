@@ -16,9 +16,6 @@ android {
         vectorDrawables.useSupportLibrary = true
         multiDexEnabled true
         minSdkVersion 26
-        ndk {
-            abiFilters "armeabi-v7a", "arm64-v8a"
-        }
         // We generate a build config field holding the application ID so that
         // Java code can reference it.
         buildConfigField "String", "APPLICATION_ID", "\"" + talkbackApplicationId + "\""
@@ -39,13 +36,14 @@ android {
         // reduced runtime exists.
         standard {
             dimension "ocr"
+            ndk {
+                abiFilters "armeabi-v7a", "arm64-v8a"
+            }
         }
         ocrDev {
             dimension "ocr"
-            // The ONNX Runtime AAR carries a native library for both ABIs, and the armeabi-v7a
-            // copy is dead weight on every device this is developed on. Restricting the
-            // development flavor to arm64-v8a keeps the rest of the app untouched (the `standard`
-            // flavor above keeps both ABIs) and takes roughly the v7a runtime off the APK.
+            // Declare each flavor's complete ABI set. Keeping a v7a filter in defaultConfig
+            // left it in the merged ocrDev APK even though this flavor selected arm64-v8a.
             ndk {
                 abiFilters "arm64-v8a"
             }
