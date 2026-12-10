@@ -141,14 +141,12 @@ public final class OnnxOcrEngine implements OcrEngine {
         if (timeSteps <= 0) {
           return new Document(Collections.<Line>emptyList());
         }
-        String decoded =
-            CtcDecoder.decode(
-                flat,
-                timeSteps,
-                classes,
-                contract.blankIndex,
-                labels,
-                /* reverse= */ contract.needsReversal());
+        String decoded = CtcDecoder.decode(flat, timeSteps, classes, contract.blankIndex, labels);
+        if (contract.needsReversal()) {
+          // The model emits the line as drawn; RtlLayout turns that into reading order, including
+          // mixed Arabic/Latin/digit lines.
+          decoded = RtlLayout.visualToLogical(decoded);
+        }
         return toDocument(decoded, image);
       }
     } catch (OrtException | RuntimeException e) {
