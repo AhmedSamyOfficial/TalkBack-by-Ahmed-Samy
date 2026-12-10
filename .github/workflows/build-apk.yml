@@ -62,9 +62,14 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g
 
-      - name: Locate APKs
+      - name: Locate APKs and report sizes
         if: always()
-        run: find . -name "*.apk" -not -path "*/intermediates/*" | tee /tmp/apks.txt
+        run: |
+          find . -name "*.apk" -not -path "*/intermediates/*" | tee /tmp/apks.txt
+          echo "--- sizes (bytes, path) ---"
+          while read -r apk; do
+            printf '%s %s\n' "$(stat -c%s "$apk")" "$apk"
+          done < /tmp/apks.txt
 
       - name: Upload APK
         if: always()
