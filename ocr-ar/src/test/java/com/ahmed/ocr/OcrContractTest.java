@@ -17,8 +17,8 @@ public class OcrContractTest {
     assertEquals(384, c.maxWidth);
     assertEquals(4, c.widthMultiple);
     assertEquals(0, c.blankIndex);
-    assertEquals(OcrContract.LOGICAL, c.outputOrder);
-    assertFalse(c.needsReversal());
+    assertEquals(OcrContract.VISUAL, c.outputOrder);
+    assertTrue(c.needsReversal());
   }
 
   @Test
@@ -58,8 +58,8 @@ public class OcrContractTest {
   }
 
   @Test
-  public void legacyVisualCheckpointStillReverses() {
-    OcrContract c = OcrContract.builder().outputOrder(OcrContract.VISUAL).build();
-    assertTrue(c.needsReversal());
+  public void aLogicalModelNeedsNoReorder() {
+    OcrContract c = OcrContract.builder().outputOrder(OcrContract.LOGICAL).build();
+    assertFalse(c.needsReversal());
   }
 }
