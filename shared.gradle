@@ -26,13 +26,22 @@ android {
         // resources can reference it.
         resValue "string", "app_id", talkbackApplicationId
     }
-    flavorDimensions "target"
+    flavorDimensions "target", "ocr"
     productFlavors {
         phone {
             dimension "target"
         }
         wear {
             dimension "target"
+        }
+        // The normal build carries no OCR runtime at all. `ocrDev` is the development flavor that
+        // bundles ONNX Runtime so the recogniser seam can be built and tested before the shipped
+        // reduced runtime exists.
+        standard {
+            dimension "ocr"
+        }
+        ocrDev {
+            dimension "ocr"
         }
     }
     buildFeatures {
