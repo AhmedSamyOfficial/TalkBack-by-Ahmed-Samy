@@ -83,8 +83,12 @@ public final class OcrCharset {
 
   /**
    * Parses {@code ocr/charset.txt}: one class per line, in index order, with {@code <blank>} and
-   * {@code <space>} for the two invisible classes. Returns null when the file does not describe
-   * exactly {@link #CLASS_COUNT} classes, so a half-edited file cannot silently shift every index.
+   * {@code <space>} for the two invisible classes.
+   *
+   * <p>Returns null when the file does not describe exactly {@link #CLASS_COUNT} classes, or when
+   * any anchor disagrees with the built-in list. A charset that is one line short, or that reorders
+   * a section, would silently mislabel every frame after the change, so a mismatch must fail loudly
+   * at load time instead of producing plausible wrong text.
    */
   public static String[] parse(String text) {
     if (text == null) {
@@ -107,7 +111,23 @@ public final class OcrCharset {
     if (parsed.size() != CLASS_COUNT) {
       return null;
     }
-    return parsed.toArray(new String[0]);
+    String[] labels = parsed.toArray(new String[0]);
+    return matchesAnchors(labels) ? labels : null;
+  }
+
+  /**
+   * The five anchors that catch an off-by-one anywhere in the list: first Arabic letter, first
+   * Arabic-Indic digit, first Latin lowercase, first punctuation and the last class.
+   */
+  public static boolean matchesAnchors(String[] labels) {
+    if (labels == null || labels.length != CLASS_COUNT) {
+      return false;
+    }
+    return "\u0621".equals(labels[2])
+        && "\u0660".equals(labels[38])
+        && "a".equals(labels[58])
+        && ".".equals(labels[110])
+        && "=".equals(labels[135]);
   }
 
   /** Serialises the built-in list in the {@code ocr/charset.txt} format. */
