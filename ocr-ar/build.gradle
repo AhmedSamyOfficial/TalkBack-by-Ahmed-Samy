@@ -4,6 +4,13 @@
 // portable image plus language hints and returns lines in correct reading order. Whatever
 // recogniser backs it later (our own line detector + character model, or anything else) plugs in
 // behind OcrEngine without callers changing.
+//
+// Two flavors, matching the app:
+//   standard  no inference runtime at all; the normal APK keeps its current size
+//   ocrDev    bundles ONNX Runtime (MIT) for development, roughly +62 MB with both ABIs
+// The shipped answer is a reduced ONNX Runtime Mobile build made from the model's own operator
+// set (3-8 MB per ABI). That rebuild happens at model export, not on every commit, and is a
+// release step.
 apply plugin: 'com.android.library'
 
 android {
@@ -16,11 +23,22 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    flavorDimensions "ocr"
+    productFlavors {
+        standard {
+            dimension "ocr"
+        }
+        ocrDev {
+            dimension "ocr"
+        }
+    }
     lintOptions {
         abortOnError false
     }
 }
 
 dependencies {
+    // Only the development flavor carries the runtime; `standard` stays clean.
+    ocrDevImplementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
     testImplementation 'junit:junit:4.13.2'
 }
