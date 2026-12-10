@@ -152,6 +152,90 @@ public final class RtlLayout {
     return english > 0 ? OcrEngine.Language.ENGLISH : null;
   }
 
+  /**
+   * Reorders a line that was recognised in raster (visual) order back to logical order.
+   *
+   * <p>This is the shipping path for a model whose output order is {@code visual}: CTC aligns labels
+   * left to right, and Arabic reads right to left, so the model can only produce the line as drawn.
+   * Plain reversal is not enough, because it would also reverse the Latin and digit runs inside a
+   * mixed line. This applies the UAX#9 level reordering for the single-level case a line of Arabic
+   * with embedded Latin and numbers actually has: split the visual line into runs of one direction,
+   * reverse the order of the runs, and reverse the characters inside each right-to-left run only.
+   *
+   * <p>Neutral characters (spaces and punctuation) are kept as their own runs so the spacing lands
+   * on the correct side after the reversal.
+   */
+  public static String visualToLogical(String visual) {
+    if (visual == null || visual.isEmpty()) {
+      return visual;
+    }
+    List<String> runs = new ArrayList<>();
+    StringBuilder current = new StringBuilder();
+    int currentType = -1;
+    for (int i = 0; i < visual.length(); i++) {
+      char c = visual.charAt(i);
+      int type = runType(c);
+      if (currentType == -1 || type == currentType) {
+        current.append(c);
+      } else {
+        runs.add(current.toString());
+        current.setLength(0);
+        current.append(c);
+      }
+      currentType = type;
+    }
+    if (current.length() > 0) {
+      runs.add(current.toString());
+    }
+    runs = mergeNumbers(runs);
+    Collections.reverse(runs);
+    StringBuilder out = new StringBuilder(visual.length());
+    for (String run : runs) {
+      if (runType(run.charAt(0)) == RTL) {
+        out.append(new StringBuilder(run).reverse());
+      } else {
+        out.append(run);
+      }
+    }
+    return out.toString();
+  }
+
+  /**
+   * Keeps a number such as {@code 12.5} in one run: a neutral run sitting between two left-to-right
+   * runs is absorbed into them, so the decimal point is not treated as a separate direction change.
+   */
+  private static List<String> mergeNumbers(List<String> runs) {
+    List<String> merged = new ArrayList<>();
+    for (int i = 0; i < runs.size(); i++) {
+      String run = runs.get(i);
+      if (runType(run.charAt(0)) == NEUTRAL
+          && !merged.isEmpty()
+          && runType(merged.get(merged.size() - 1).charAt(0)) == LTR
+          && i + 1 < runs.size()
+          && runType(runs.get(i + 1).charAt(0)) == LTR) {
+        merged.set(merged.size() - 1, merged.get(merged.size() - 1) + run + runs.get(i + 1));
+        i++;
+        continue;
+      }
+      merged.add(run);
+    }
+    return merged;
+  }
+
+  private static final int RTL = 0;
+  private static final int LTR = 1;
+  private static final int NEUTRAL = 2;
+
+  private static int runType(char c) {
+    if (isStrongRtl(c)) {
+      return RTL;
+    }
+    if (isStrongLtr(c) || (c >= '0' && c <= '9') || isArabicDigit(c)) {
+      return LTR;
+    }
+    return NEUTRAL;
+  }
+
   /** True when the first strong character in the text is Arabic script. */
   public static boolean isRtlText(String text) {
     if (text == null) {
