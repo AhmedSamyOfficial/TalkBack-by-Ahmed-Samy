@@ -1,0 +1,26 @@
+// Arabic/Persian/English OCR module.
+//
+// The public surface has no Android types and no third-party engine in it: an engine takes a
+// portable image plus language hints and returns lines in correct reading order. Whatever
+// recogniser backs it later (our own line detector + character model, or anything else) plugs in
+// behind OcrEngine without callers changing.
+apply plugin: 'com.android.library'
+
+android {
+    namespace "com.ahmed.ocr"
+    compileSdkVersion 36
+    defaultConfig {
+        minSdkVersion 26
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lintOptions {
+        abortOnError false
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
