@@ -3,10 +3,10 @@ package com.ahmed.ocr;
 /**
  * Greedy CTC decoding: best class per frame, collapse repeats, drop blanks, then reverse.
  *
- * <p>The shipped model emits logical order, so nothing is reversed by default. The reversal stays
- * available behind {@link OcrContract#needsReversal()} for a legacy checkpoint whose output is
- * raster (visual) order; no current model uses it. Everything after decoding (line ordering, bidi
- * isolation, digits) belongs to {@link RtlLayout}.
+ * <p>Decoding itself only turns frames into characters; it never reorders them. The shipped model
+ * emits the line as drawn (visual order), and the visual-to-logical reorder belongs to
+ * {@link RtlLayout#visualToLogical(String)}, which handles mixed Arabic/Latin/digit lines as well as
+ * plain Arabic. The optional reversal here exists only for a model that already emits logical order.
  */
 public final class CtcDecoder {
 
