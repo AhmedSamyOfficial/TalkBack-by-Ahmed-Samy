@@ -1,8 +1,9 @@
 name: Build minimal ONNX Runtime for the OCR line model
 
 # Builds ONNX Runtime from source with only the operators in ocr-ar/ort/ops.config, and checks
-# that the reduced runtime still loads ocr-ar/testdata/ocr_ar_line.onnx and produces the same
-# tensor as the reference in ocr-ar/testdata/golden_output.f32.
+# that the reduced runtime still loads the OCR line model and produces the same tensor as the
+# golden reference. The three fixtures in ocr-ar/testdata keep the numeric prefix that GitHub's
+# web upload page put in front of them; the model is the one the engine track exported.
 #
 # Two jobs: a host build that runs the golden check, and an Android arm64-v8a build whose
 # libonnxruntime.so size is the number we care about for the APK.
@@ -71,12 +72,12 @@ jobs:
             ocr-ar/ort/verify_golden.c \
             -L build/host/MinSizeRel -lonnxruntime \
             -Wl,-rpath,"$GITHUB_WORKSPACE/build/host/MinSizeRel"
-          /tmp/verify_golden ocr-ar/testdata/ocr_ar_line.onnx ocr-ar/testdata/golden_input.f32 /tmp/out.f32
+          /tmp/verify_golden ocr-ar/testdata/1-ocr_ar_line-636daf30.onnx ocr-ar/testdata/2-golden_input.f32 /tmp/out.f32
 
       - name: Compare against the golden output
         run: |
           python ocr-ar/ort/check_golden.py \
-            /tmp/out.f32 ocr-ar/testdata/golden_output.f32 ocr-ar/src/main/assets/ocr/charset.txt
+            /tmp/out.f32 ocr-ar/testdata/3-golden_output.f32 ocr-ar/src/main/assets/ocr/charset.txt
 
   build-android:
     name: minimal runtime for android arm64-v8a
