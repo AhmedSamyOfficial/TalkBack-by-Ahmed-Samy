@@ -9,6 +9,8 @@ dependencies {
     implementation project(':brailleinterfaces')
     implementation project(':brailledisplay')
     implementation project(':materialflags')
+    // Our own Arabic/Persian OCR module.
+    implementation project(':ocr-ar')
     implementation project(':materialpreference')
     // TODO: Define different dependencies for different product flavors
     wearImplementation project(':materialpreferencecompose')
