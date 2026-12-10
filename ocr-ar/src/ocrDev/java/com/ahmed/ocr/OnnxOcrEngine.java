@@ -26,10 +26,11 @@ import java.util.Set;
  * in {@code assets/ocr/model.onnx} with a charset, and the tensor contract is edited in
  * {@link OcrContract} if the shapes differ.
  *
- * <p><b>Not a shippable recogniser.</b> The model this seam is built for reads Arabic letters and
- * spaces only: no digits, no Latin, no punctuation and no tashkeel. It was trained on 18 to 46
- * character synthetic lines, reports 8.3% character error on held-out synthetic lines, and has no
- * real-image measurement at all. Nothing here may be presented as working Arabic OCR in the UI.
+ * <p><b>Not a shippable recogniser.</b> The charset is locked at 136 classes, but a class existing
+ * in the charset is a contract, not a claim of accuracy: accuracy depends on training data covering
+ * that class. The model this seam was built for reports 8.3% character error on held-out synthetic
+ * lines and has no real-image measurement at all. Nothing here may be presented as working Arabic
+ * OCR in the UI.
  *
  * <p>The recogniser reads one line image and returns per-frame character scores, which
  * {@link CtcDecoder} turns into text. Ordering, digit normalisation and bidi isolation are not
@@ -210,16 +211,13 @@ public final class OnnxOcrEngine implements OcrEngine {
       // No charset asset: use the built-in list for the current checkpoint.
     }
     if (text == null) {
-      return ArabicAlphabet.labels();
+      // No charset asset: the built-in list for the current checkpoint.
+      return OcrCharset.labels();
     }
-    List<String> labels = new ArrayList<>();
-    for (String line : text.split("\n", -1)) {
-      String label = line.replace("\r", "");
-      if (!label.isEmpty()) {
-        labels.add(label);
-      }
-    }
-    return labels.toArray(new String[0]);
+    // A charset asset that disagrees with the anchors is worse than no model at all: refuse it and
+    // let the engine report not-ready instead of decoding every frame with shifted indexes.
+    String[] parsed = OcrCharset.parse(text);
+    return parsed == null ? new String[0] : parsed;
   }
 
   private static String readText(AssetManager assets, String asset) throws IOException {
