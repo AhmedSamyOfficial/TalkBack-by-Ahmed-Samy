@@ -65,6 +65,47 @@ public class CtcDecoderTest {
   }
 
   @Test
+  public void allBlankFramesProduceNothing() {
+    assertEquals("", CtcDecoder.decode(frames(0, 0, 0), 0, OcrCharset.labels()));
+  }
+
+  @Test
+  public void aRepeatedLetterSurvivesWhenABlankSeparatesIt() {
+    assertEquals("\u0645\u0645", CtcDecoder.decode(frames(32, 0, 32), 0, OcrCharset.labels(), false));
+  }
+
+  @Test
+  public void equalScoresPickTheFirstClass() {
+    float[] row = new float[OcrCharset.CLASS_COUNT];
+    java.util.Arrays.fill(row, 0.5f);
+    assertEquals(0, CtcDecoder.argmax(row));
+    assertEquals("", CtcDecoder.decode(new float[][] {row}, 0, OcrCharset.labels()));
+  }
+
+  @Test
+  public void aClassIndexPastTheLabelListIsSkipped() {
+    String[] shortLabels = new String[4];
+    shortLabels[0] = "";
+    shortLabels[1] = " ";
+    shortLabels[2] = "\u0627";
+    shortLabels[3] = "\u0628";
+    assertEquals("\u0627", CtcDecoder.decode(frames(2, 40, 0), 0, shortLabels, false));
+  }
+
+  @Test
+  public void aTruncatedBufferDecodesWhatItHas() {
+    int classes = OcrCharset.CLASS_COUNT;
+    float[] flat = new float[classes];
+    System.arraycopy(frame(32), 0, flat, 0, classes);
+    assertEquals("\u0645", CtcDecoder.decode(flat, 5, classes, 0, OcrCharset.labels(), false));
+  }
+
+  @Test
+  public void nullLabelsDecodeToNothing() {
+    assertEquals("", CtcDecoder.decode(frames(32, 18), 0, null, false));
+  }
+
+  @Test
   public void emptyInputIsEmptyString() {
     assertEquals("", CtcDecoder.decode((float[][]) null, 0, OcrCharset.labels()));
     assertEquals("", CtcDecoder.decode(new float[0], 0, 0, 0, OcrCharset.labels()));
