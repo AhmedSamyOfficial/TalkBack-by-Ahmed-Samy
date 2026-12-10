@@ -40,6 +40,14 @@ jobs:
           "$SDKM" --install "platforms;android-36" "build-tools;35.0.0" "ndk;21.4.7075529" "platform-tools"
           "$SDKM" --list_installed
 
+      - name: Bundle Arabic Tesseract data
+        run: |
+          set -euo pipefail
+          mkdir -p talkback/src/main/assets/tessdata
+          curl -sSLo talkback/src/main/assets/tessdata/ara.traineddata \
+            https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/923915d4ced2a7235221788285785a29c4a42d4a/ara.traineddata
+          echo "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729  talkback/src/main/assets/tessdata/ara.traineddata" | sha256sum -c -
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
