@@ -50,12 +50,15 @@ jobs:
           gradle-version: '8.14.3'
 
       - name: Run OCR module unit tests
-        run: gradle --no-daemon :ocr-ar:testDebugUnitTest
+        run: gradle --no-daemon :ocr-ar:testStandardDebugUnitTest
 
-      - name: Build debug APK (phone flavor)
+      - name: Build debug APK (phone, standard flavor - no OCR runtime)
         run: |
           gradle --version
-          gradle --no-daemon --stacktrace assemblePhoneDebug
+          gradle --no-daemon --stacktrace assemblePhoneStandardDebug
+
+      - name: Build debug APK (phone, ocrDev flavor - with ONNX Runtime)
+        run: gradle --no-daemon --stacktrace assemblePhoneOcrDevDebug
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g
 
