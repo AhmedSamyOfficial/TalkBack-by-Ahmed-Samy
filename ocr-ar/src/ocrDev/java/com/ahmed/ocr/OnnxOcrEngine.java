@@ -8,6 +8,7 @@ import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 import android.content.Context;
 import android.content.res.AssetManager;
+import android.util.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,11 +37,19 @@ import java.util.Set;
  * {@link CtcDecoder} turns into text. Ordering, digit normalisation and bidi isolation are not
  * repeated here: the decoded line goes through {@link RtlLayout}, the same pass the rest of the
  * module uses.
+ *
+ * <p>Every inference logs one line under the {@value #TIMING_TAG} tag with the preprocessing time,
+ * the run time and the input width. That line is how a real device measurement is taken: the
+ * development flavor is installed, a line is recognised, and the number is read out of logcat. A
+ * desktop number is not a phone number, so the measurement has to come from the device.
  */
 public final class OnnxOcrEngine implements OcrEngine {
 
   private static final String CONTRACT_ASSET = "ocr/contract.txt";
   private static final String CHARSET_ASSET = "ocr/charset.txt";
+
+  /** Log tag for the on-device inference timing line. */
+  public static final String TIMING_TAG = "OcrTiming";
 
   private final OcrContract contract;
   private final String[] labels;
@@ -116,38 +125,60 @@ public final class OnnxOcrEngine implements OcrEngine {
     if (!isReady() || image == null) {
       return new Document(Collections.<Line>emptyList());
     }
+    long preprocessStartNanos = System.nanoTime();
     float[] input = LinePreprocessor.prepare(image, contract);
     int modelWidth = contract.widthFor(image.width(), image.height());
+    long preprocessNanos = System.nanoTime() - preprocessStartNanos;
     long[] shape = new long[] {1, contract.channels, contract.inputHeight, modelWidth};
     try {
       OrtEnvironment env = OrtEnvironment.getEnvironment();
-      try (OnnxTensor tensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), shape);
-          OrtSession.Result result =
-              session.run(Collections.singletonMap(inputName, tensor))) {
-        OnnxValue value = result.get(outputName).orElse(null);
-        if (value == null) {
-          value = result.get(0);
+      try (OnnxTensor tensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), shape)) {
+        long runStartNanos = System.nanoTime();
+        try (OrtSession.Result result =
+            session.run(Collections.singletonMap(inputName, tensor))) {
+          long runNanos = System.nanoTime() - runStartNanos;
+          // The device measurement: `adb logcat -s OcrTiming` while the app recognises a line.
+          Log.i(
+              TIMING_TAG,
+              "inference run_ms="
+                  + (runNanos / 1_000_000L)
+                  + " run_us="
+                  + (runNanos / 1_000L)
+                  + " preprocess_ms="
+                  + (preprocessNanos / 1_000_000L)
+                  + " width="
+                  + modelWidth
+                  + " image="
+                  + image.width()
+                  + "x"
+                  + image.height()
+                  + " model="
+                  + modelId);
+          OnnxValue value = result.get(outputName).orElse(null);
+          if (value == null) {
+            value = result.get(0);
+          }
+          if (!(value instanceof OnnxTensor)) {
+            return new Document(Collections.<Line>emptyList());
+          }
+          OnnxTensor output = (OnnxTensor) value;
+          long[] outputShape = ((TensorInfo) output.getInfo()).getShape();
+          FloatBuffer buffer = output.getFloatBuffer();
+          float[] flat = new float[buffer.remaining()];
+          buffer.get(flat);
+          int classes = classesIn(outputShape);
+          int timeSteps = classes > 0 ? flat.length / classes : 0;
+          if (timeSteps <= 0) {
+            return new Document(Collections.<Line>emptyList());
+          }
+          String decoded = CtcDecoder.decode(flat, timeSteps, classes, contract.blankIndex, labels);
+          if (contract.needsReversal()) {
+            // The model emits the line as drawn; RtlLayout turns that into reading order,
+            // including mixed Arabic/Latin/digit lines. Measured, not assumed: see DESIGN.md.
+            decoded = RtlLayout.visualToLogical(decoded);
+          }
+          return toDocument(decoded, image);
         }
-        if (!(value instanceof OnnxTensor)) {
-          return new Document(Collections.<Line>emptyList());
-        }
-        OnnxTensor output = (OnnxTensor) value;
-        long[] outputShape = ((TensorInfo) output.getInfo()).getShape();
-        FloatBuffer buffer = output.getFloatBuffer();
-        float[] flat = new float[buffer.remaining()];
-        buffer.get(flat);
-        int classes = classesIn(outputShape);
-        int timeSteps = classes > 0 ? flat.length / classes : 0;
-        if (timeSteps <= 0) {
-          return new Document(Collections.<Line>emptyList());
-        }
-        String decoded = CtcDecoder.decode(flat, timeSteps, classes, contract.blankIndex, labels);
-        if (contract.needsReversal()) {
-          // The model emits the line as drawn; RtlLayout turns that into reading order, including
-          // mixed Arabic/Latin/digit lines.
-          decoded = RtlLayout.visualToLogical(decoded);
-        }
-        return toDocument(decoded, image);
       }
     } catch (OrtException | RuntimeException e) {
       return new Document(Collections.<Line>emptyList());
