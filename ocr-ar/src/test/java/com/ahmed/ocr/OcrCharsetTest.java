@@ -3,7 +3,9 @@ package com.ahmed.ocr;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -54,5 +56,34 @@ public class OcrCharsetTest {
   public void aShortFileIsRejectedRatherThanShiftIndexes() {
     assertNull(OcrCharset.parse("<blank>\n<space>\na\n"));
     assertNull(OcrCharset.parse(null));
+  }
+
+  @Test
+  public void aFullLengthFileWithTheWrongLettersIsRejected() {
+    // Right number of lines, but the Arabic section is shifted by one: every frame would decode to
+    // the neighbouring letter, which is the worst kind of silent failure.
+    String text = OcrCharset.toText();
+    String[] lines = text.split("\n", -1);
+    String first = lines[2];
+    lines[2] = lines[3];
+    lines[3] = first;
+    assertNull(OcrCharset.parse(String.join("\n", lines)));
+  }
+
+  @Test
+  public void aSwappedPunctuationSectionIsRejected() {
+    String text = OcrCharset.toText();
+    String[] lines = text.split("\n", -1);
+    String first = lines[110];
+    lines[110] = lines[111];
+    lines[111] = first;
+    assertNull(OcrCharset.parse(String.join("\n", lines)));
+  }
+
+  @Test
+  public void anchorsAcceptTheBuiltInList() {
+    assertTrue(OcrCharset.matchesAnchors(OcrCharset.labels()));
+    assertFalse(OcrCharset.matchesAnchors(new String[136]));
+    assertFalse(OcrCharset.matchesAnchors(null));
   }
 }
