@@ -88,6 +88,36 @@ public class RtlLayoutTest {
   }
 
   @Test
+  public void reordersAPureArabicLineFromRasterOrder() {
+    String visual = new StringBuilder("\u0627\u0644\u0633\u0644\u0627\u0645").reverse().toString();
+    assertEquals("\u0627\u0644\u0633\u0644\u0627\u0645", RtlLayout.visualToLogical(visual));
+  }
+
+  @Test
+  public void reordersAMixedArabicLatinDigitLine() {
+    // UAX#9 puts "12.5 beta" in one left-to-right run, so the raster line is that run followed by the
+    // glyph-reversed Arabic word.
+    String visual =
+        "12.5 beta "
+            + new StringBuilder("\u0627\u0644\u0625\u0635\u062F\u0627\u0631").reverse().toString();
+    assertEquals("\u0627\u0644\u0625\u0635\u062F\u0627\u0631 12.5 beta", RtlLayout.visualToLogical(visual));
+  }
+
+  @Test
+  public void leavesALatinOnlyLineAlone() {
+    assertEquals("version 12.5 beta", RtlLayout.visualToLogical("version 12.5 beta"));
+  }
+
+  @Test
+  public void reordersTwoArabicWordsWithTheirSpace() {
+    String visual =
+        new StringBuilder("\u0639\u0644\u064A\u0643\u0645").reverse().toString()
+            + " "
+            + new StringBuilder("\u0633\u0644\u0627\u0645").reverse();
+    assertEquals("\u0633\u0644\u0627\u0645 \u0639\u0644\u064A\u0643\u0645", RtlLayout.visualToLogical(visual));
+  }
+
+  @Test
   public void emptyInputGivesEmptyDocument() {
     List<OcrEngine.Word> none = new ArrayList<>();
     assertTrue(RtlLayout.layout(none, true, true).isEmpty());
