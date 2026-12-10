@@ -62,13 +62,28 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g
 
+      - name: Build release APK (phone, standard flavor - R8)
+        run: gradle --no-daemon --stacktrace assemblePhoneStandardRelease
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g
+
+      - name: Build release APK (phone, ocrDev flavor - R8, arm64-v8a only)
+        run: gradle --no-daemon --stacktrace assemblePhoneOcrDevRelease
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g
+
       - name: Locate APKs and report sizes
         if: always()
         run: |
-          find . -name "*.apk" -not -path "*/intermediates/*" | tee /tmp/apks.txt
+          find . -name "*.apk" -not -path "*/intermediates/*" | sort | tee /tmp/apks.txt
           echo "--- sizes (bytes, path) ---"
           while read -r apk; do
             printf '%s %s\n' "$(stat -c%s "$apk")" "$apk"
+          done < /tmp/apks.txt
+          echo "--- native libs per APK ---"
+          while read -r apk; do
+            echo "## $apk"
+            unzip -l "$apk" | awk '/lib\// {print $4}' | sort
           done < /tmp/apks.txt
 
       - name: Upload APK
