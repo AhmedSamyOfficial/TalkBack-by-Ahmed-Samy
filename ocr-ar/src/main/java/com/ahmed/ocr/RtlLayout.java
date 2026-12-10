@@ -33,8 +33,7 @@ public final class RtlLayout {
       List<OcrEngine.Word> words, boolean normalizeDigits, boolean bidiIsolates) {
     List<OcrEngine.Line> lines = new ArrayList<>();
     for (List<OcrEngine.Word> group : groupIntoLines(words)) {
-      String raw = join(group, false);
-      boolean rtl = isRtlText(raw);
+      boolean rtl = isRtlLine(group);
       String text = join(group, rtl);
       if (normalizeDigits) {
         text = normalizeDigits(text);
@@ -49,6 +48,30 @@ public final class RtlLayout {
       lines.add(new OcrEngine.Line(text, bounds(group), rtl, dominantLanguage(group)));
     }
     return new OcrEngine.Document(lines);
+  }
+
+  /**
+   * Direction of a whole line, decided by counting strong characters rather than by the first one:
+   * a line that starts with a Latin word can still be an Arabic line ("beta 12.5 \u0627\u0644\u0625\u0635\u062f\u0627\u0631" read
+   * from a screenshot that mixes scripts).
+   */
+  private static boolean isRtlLine(List<OcrEngine.Word> group) {
+    int rtl = 0;
+    int ltr = 0;
+    for (OcrEngine.Word word : group) {
+      if (word.text == null) {
+        continue;
+      }
+      for (int i = 0; i < word.text.length(); i++) {
+        char c = word.text.charAt(i);
+        if (isStrongRtl(c)) {
+          rtl++;
+        } else if (isStrongLtr(c)) {
+          ltr++;
+        }
+      }
+    }
+    return rtl > 0 && rtl >= ltr;
   }
 
   private static List<List<OcrEngine.Word>> groupIntoLines(List<OcrEngine.Word> words) {
